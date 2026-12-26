@@ -105,3 +105,26 @@ Why?
   - *A:* If workers are slower than the reader, an unbounded queue grows until OOM. A bounded queue applies backpressure by blocking the reader when full.
 - **Q: What would you change first to make the multithreaded path faster than 1 thread?**
   - *A:* Batch packets (e.g., 64–256 packets per queue operation), replace `std::mutex` + `std::condition_variable` with a lock-free SPSC ring buffer, and pool packet buffers to eliminate per-packet heap allocations.
+
+---
+
+## Phase 5: WebAssembly & Browser Demo (React + TypeScript + Vite)
+
+### What we built
+- **`wasm/dpi_wasm.cpp`** + **`wasm/build_wasm.{sh,ps1}`**: Exposes the exact same dependency-free C++17 `engine/` core as a single-threaded Emscripten module (`dpi_analyze`, `dpi_get_report_ptr/len`, `dpi_get_filtered_pcap_ptr/len`, `dpi_clear_results`) with `-s NO_FILESYSTEM=1` and a 20 MB buffer cap.
+- **`web/src/dpi.worker.ts`**: Dedicated Web Worker that loads the WASM module, allocates heap memory via `_malloc`, passes the PCAP + rules bytes into C++, copies out the JSON report and filtered PCAP, frees everything in a `finally` block, and transfers the filtered PCAP `ArrayBuffer` zero-copy back to the main thread.
+- **`web/src/App.tsx`** + **`web/src/styles.css`**: Single-workspace light-theme tool (`#FFFFFF`, `#F5F6F8`, `#E3E6EA`, `#111827`, `#2563EB`, `Inter` + monospace) with sample/upload (max 20 MB), flow filters, dense table, selected flow detail panel, live JSON rule editor, JSON/PCAP downloads, application bar chart, inline SVG architecture diagram, measured native benchmarks, and limitations. Responsive at `390px` and `1440px`.
+
+### Key engineering details
+1. **Why run WASM inside a Web Worker?**
+   Parsing a 20 MB PCAP synchronously on the browser main thread would freeze scrolling, clicks, and rendering. A Web Worker keeps the UI responsive and isolates WASM memory.
+2. **Why `HEAPU8.slice(...)` before `_dpi_clear_results()`?**
+   `HEAPU8.subarray()` is a view into linear WASM memory. Clearing or growing WASM memory invalidates or overwrites that view. `slice()` copies the bytes into a standalone `ArrayBuffer` that can be safely transferred to the main thread.
+3. **Why compile WASM single-threaded?**
+   Multithreaded WASM requires `SharedArrayBuffer`, which forces strict `COOP`/`COEP` HTTP headers that GitHub Pages does not support by default. Single-threaded WASM works everywhere and was already faster than naive per-packet mutex queues natively.
+
+### Likely interview questions
+- **Q: How do you pass binary files between JavaScript and C++ in WebAssembly?**
+  - *A:* Allocate memory inside the WASM heap with `_malloc`, copy bytes with `HEAPU8.set(uint8Array, ptr)`, call the exported C function, copy outputs back out with `HEAPU8.slice()`, and always `_free()` in a `finally` block to avoid leaking WASM linear memory.
+- **Q: How does the app guarantee visitor privacy?**
+  - *A:* Zero backend uploads. Uploaded PCAPs stay in browser memory (`File.arrayBuffer()`), are transferred to the local Web Worker, and never touch the network.

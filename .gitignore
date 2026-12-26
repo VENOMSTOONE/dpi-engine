@@ -6,6 +6,7 @@ out/
 
 # WASM build artifacts (copied to web/public/ during build)
 wasm/build/
+web/public/wasm/
 web/public/dpi_engine.js
 web/public/dpi_engine.wasm
 
