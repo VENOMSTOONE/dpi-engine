@@ -4,12 +4,12 @@ $RootDir = Split-Path -Parent $PSScriptRoot
 $OutDir = Join-Path $RootDir "web\public\wasm"
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
-$emcc = Get-Command emcc -ErrorAction SilentlyContinue
-if (-not $emcc) {
-    throw "emcc not found on PATH. Install Emscripten (emsdk) and activate emsdk_env.bat first."
+$empp = Get-Command em++ -ErrorAction SilentlyContinue
+if (-not $empp) {
+    throw "em++ not found on PATH. Install Emscripten (emsdk) and activate emsdk_env.bat first."
 }
 
-& emcc -std=c++17 -O2 -Wall -Wextra -Wpedantic `
+& em++ -std=c++17 -O2 -Wall -Wextra -Wpedantic `
   "-I$RootDir" `
   "$RootDir\engine\pcap_reader.cpp" `
   "$RootDir\engine\pcap_writer.cpp" `
@@ -29,7 +29,7 @@ if (-not $emcc) {
   -s ENVIRONMENT=web,worker `
   -s "EXPORTED_FUNCTIONS=['_malloc','_free','_dpi_analyze','_dpi_get_report_ptr','_dpi_get_report_len','_dpi_get_filtered_pcap_ptr','_dpi_get_filtered_pcap_len','_dpi_clear_results']" `
   -s "EXPORTED_RUNTIME_METHODS=['HEAPU8','UTF8ToString','stringToUTF8','lengthBytesUTF8']" `
-  -s NO_FILESYSTEM=1 `
+  -s FILESYSTEM=0 `
   -o "$OutDir\dpi_engine.js"
 
 if ($LASTEXITCODE -ne 0) {
