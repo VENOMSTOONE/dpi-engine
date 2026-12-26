@@ -1,0 +1,22 @@
+{
+  "app_rules": [
+    { "pattern": "*.video.example.com", "app": "Streaming" },
+    { "pattern": "video.example.com", "app": "Streaming" },
+    { "pattern": "*.github.example", "app": "Code" },
+    { "pattern": "*.example.org", "app": "Docs" },
+    { "pattern": "*.tracker.example", "app": "Ads" },
+    { "pattern": "*.example.net", "app": "Messaging" },
+    { "pattern": "*.youtube.com", "app": "YouTube" },
+    { "pattern": "*.googlevideo.com", "app": "YouTube" },
+    { "pattern": "*.github.com", "app": "GitHub" },
+    { "pattern": "*.cloudflare.com", "app": "Cloudflare" },
+    { "pattern": "*.google.com", "app": "Google" }
+  ],
+  "block_ips": [
+    "203.0.113.99"
+  ],
+  "block_domains": [
+    "*.tracker.example"
+  ],
+  "block_apps": []
+}

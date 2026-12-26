@@ -54,3 +54,29 @@ Plain-English explanations of what was built in each phase, why the design choic
   - *A:* Compute relative offsets using signed 32-bit subtraction: `int32_t rel = static_cast<int32_t>(seq - base_seq);`. In two's-complement arithmetic, differences smaller than 2³¹ stay accurate across the `0xFFFFFFFF → 0x00000000` wrap.
 - **Q: What about Encrypted Client Hello (ECH) and QUIC?**
   - *A:* In ECH, the real SNI is encrypted inside the ClientHello; in QUIC/HTTP3, TLS runs over UDP with packet protection. Both are explicitly out of scope and documented as limitations.
+
+---
+
+## Phase 3: Rules, Offline Filtering, Reports, CLI & Fuzzing
+
+### What we built
+- **`engine/rules.{hpp,cpp}`**: Minimal self-contained JSON rules parser (no external dependencies, keeps WASM small). Supports `app_rules` (exact or `*.suffix` wildcard domain → app mapping), `block_ips`, `block_domains`, and `block_apps`.
+- **`engine/pcap_writer.{hpp,cpp}`**: Writes classic little-endian PCAP files either to disk or to an in-memory buffer (for browser downloads in Phase 5).
+- **`engine/report.{hpp,cpp}`**: Builds deterministic JSON reports with proper string escaping. Flows are sorted by canonical `FlowKey`, and `apps` are sorted by bytes descending then name ascending.
+- **`engine/analyzer.{hpp,cpp}`**: Coordinates reading, parsing, flow classification, rule evaluation, and **offline flow-level filtering** (drops *all* packets belonging to blocked flows, including early packets before the SNI appeared).
+- **`engine/cli_main.cpp`**: `dpi_engine` CLI (`--input`, `--rules`, `--out-pcap`, `--out-json`).
+- **`tests/fuzz_parsers.cpp`**: libFuzzer-compatible `LLVMFuzzerTestOneInput` plus a deterministic 25,000-iteration local stress runner (`dpi_fuzz`).
+
+### Key engineering details
+1. **Why does `domain_matches("notexample.com", "*.example.com")` return `false`?**
+   Naive `ends_with("example.com")` is a classic security bug. We require a dot boundary (`d[pos - 1] == '.'`) before the suffix so `notexample.com` never matches `*.example.com`.
+2. **Offline filtering vs. live firewall**
+   In an offline analyzer, we see the entire flow before writing the filtered PCAP. Even if the SNI only appears in packet 3 (or split across segments), packets 1 and 2 of that blocked flow are also dropped consistently. A live inline firewall cannot retroactively drop packets it already forwarded.
+3. **Why keep a zero-dependency rules JSON parser?**
+   Adding a large JSON library bloats the Emscripten WASM bundle. A focused 150-line recursive-descent parser gives strict error messages and zero external dependencies.
+
+### Likely interview questions
+- **Q: Why sort the JSON report's flows by canonical key?**
+  - *A:* `std::unordered_map` iteration order is implementation-defined and can vary across runs or platforms. Sorting guarantees byte-identical output for golden tests and across different thread counts.
+- **Q: What does fuzzing catch that unit tests miss?**
+  - *A:* Unit tests check cases you thought of. Fuzzing throws unexpected lengths, integer edge values, malformed headers, and truncated sequences at the parser to catch OOB reads, infinite loops, and integer overflows.
