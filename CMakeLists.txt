@@ -12,6 +12,10 @@ option(DPI_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 add_library(dpi_core STATIC
     engine/pcap_reader.cpp
     engine/packet_parser.cpp
+    engine/tls_parser.cpp
+    engine/http_parser.cpp
+    engine/dns_parser.cpp
+    engine/flow_table.cpp
 )
 
 target_include_directories(dpi_core
@@ -43,6 +47,7 @@ if(DPI_BUILD_TESTS AND NOT EMSCRIPTEN)
     add_executable(dpi_tests
         tests/test_main.cpp
         tests/test_phase1.cpp
+        tests/test_phase2.cpp
     )
     target_link_libraries(dpi_tests PRIVATE dpi_core)
 
