@@ -80,3 +80,28 @@ Plain-English explanations of what was built in each phase, why the design choic
   - *A:* `std::unordered_map` iteration order is implementation-defined and can vary across runs or platforms. Sorting guarantees byte-identical output for golden tests and across different thread counts.
 - **Q: What does fuzzing catch that unit tests miss?**
   - *A:* Unit tests check cases you thought of. Fuzzing throws unexpected lengths, integer edge values, malformed headers, and truncated sequences at the parser to catch OOB reads, infinite loops, and integer overflows.
+
+---
+
+## Phase 4: Multithreading, Bounded Queues & Honest Benchmarks
+
+### What we built
+- **`engine/bounded_queue.hpp`**: Thread-safe bounded FIFO queue using `std::mutex` and two `std::condition_variable`s (`not_full_`, `not_empty_`) for backpressure and clean shutdown.
+- **`engine/threaded_engine.{hpp,cpp}`**: 1 reader thread parses L2–L4 headers and shards packets by `flow_key_shard_hash(key) % num_threads` into `N` bounded queues. Each worker exclusively owns its `FlowTable` shard (zero locks on flow state). When workers finish, disjoint shards are merged and sorted deterministically.
+- **`tests/test_phase4.cpp`**: Verifies `BoundedQueue` producer/consumer correctness and proves **byte-identical** JSON reports and filtered PCAPs across `1, 2, 4, and 8` threads.
+- **`tools/benchmark.py`** + **`docs/BENCHMARKS.md`**: Benchmarks a Release (`-O3`) build on 100,000 synthetic packets (14.7 MiB, 2,000 flows) at 1, 2, 4, and 8 threads (median of 3 runs).
+
+### Key engineering insight (why 1 thread beat 2/4/8 threads!)
+On our machine, **1 thread ran at ~1.86M pkt/s (273 MB/s)** while **2/4/8 threads dropped to ~500–536k pkt/s (73–79 MB/s)**.
+Why?
+- Our single-threaded DPI work per packet is already ~500 nanoseconds (`std::unordered_map` lookup + fast TLS/DNS check).
+- Pushing **one packet at a time** through a `std::mutex` + `std::condition_variable` queue adds lock acquisition, wakeups, cache-line bouncing, and per-packet buffer allocation — **more expensive than the DPI work itself**!
+- Production packet pipelines fix this with **batching** (e.g., 64 packets per queue push), **lock-free SPSC ring buffers**, and **NIC RSS** so packets arrive pre-sharded across cores without a single reader thread.
+
+### Likely interview questions
+- **Q: How do you guarantee deterministic output with multiple worker threads?**
+  - *A:* Both directions of a flow always hash to the same worker shard (no cross-thread races). After workers join, flow tables are merged and sorted by canonical `FlowKey`, and filtered PCAP packets are written in original `seq_id` order.
+- **Q: Why use a bounded queue instead of `std::queue`?**
+  - *A:* If workers are slower than the reader, an unbounded queue grows until OOM. A bounded queue applies backpressure by blocking the reader when full.
+- **Q: What would you change first to make the multithreaded path faster than 1 thread?**
+  - *A:* Batch packets (e.g., 64–256 packets per queue operation), replace `std::mutex` + `std::condition_variable` with a lock-free SPSC ring buffer, and pool packet buffers to eliminate per-packet heap allocations.

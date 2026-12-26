@@ -22,6 +22,12 @@ add_library(dpi_core STATIC
     engine/analyzer.cpp
 )
 
+if(NOT EMSCRIPTEN)
+    find_package(Threads REQUIRED)
+    target_sources(dpi_core PRIVATE engine/threaded_engine.cpp)
+    target_link_libraries(dpi_core PUBLIC Threads::Threads)
+endif()
+
 target_include_directories(dpi_core
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -58,6 +64,7 @@ if(DPI_BUILD_TESTS AND NOT EMSCRIPTEN)
         tests/test_phase1.cpp
         tests/test_phase2.cpp
         tests/test_phase3.cpp
+        tests/test_phase4.cpp
     )
     target_link_libraries(dpi_tests PRIVATE dpi_core)
 
