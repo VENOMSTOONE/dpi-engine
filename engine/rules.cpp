@@ -13,7 +13,8 @@ namespace {
 std::string to_lower_copy(const std::string& s) {
     std::string out;
     out.reserve(s.size());
-    for (unsigned char c : s) {
+    for (char ch : s) {
+        const auto c = static_cast<unsigned char>(ch);
         out.push_back(static_cast<char>(std::tolower(c)));
     }
     return out;

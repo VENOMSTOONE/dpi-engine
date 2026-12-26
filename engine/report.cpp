@@ -10,7 +10,8 @@ namespace dpi {
 std::string json_escape(const std::string& input) {
     std::string out;
     out.reserve(input.size() + 8);
-    for (unsigned char c : input) {
+    for (char ch : input) {
+        const auto c = static_cast<unsigned char>(ch);
         switch (c) {
             case '"': out += "\\\""; break;
             case '\\': out += "\\\\"; break;
