@@ -128,3 +128,24 @@ Why?
   - *A:* Allocate memory inside the WASM heap with `_malloc`, copy bytes with `HEAPU8.set(uint8Array, ptr)`, call the exported C function, copy outputs back out with `HEAPU8.slice()`, and always `_free()` in a `finally` block to avoid leaking WASM linear memory.
 - **Q: How does the app guarantee visitor privacy?**
   - *A:* Zero backend uploads. Uploaded PCAPs stay in browser memory (`File.arrayBuffer()`), are transferred to the local Web Worker, and never touch the network.
+
+---
+
+## Phase 6: CI, Sanitizers, Fuzzing, Deployment & README
+
+### What we built
+- **`.github/workflows/ci.yml`**: Five parallel jobs — GCC `-Werror` build & tests, Clang **ASan + UBSan** (with leak detection), Clang **TSan** (data-race check on threaded determinism tests), **libFuzzer** (15 s coverage-guided fuzzing of all parsers), and `web` TypeScript + Vite build.
+- **`.github/workflows/pages.yml`**: Installs Emscripten (`emsdk`), compiles `wasm/build_wasm.sh`, builds `web/` with `VITE_BASE_PATH=/<repo>/`, and deploys to GitHub Pages.
+- **`README.md`**: Summary, architecture diagram, build/usage steps, measured native benchmarks, testing/sanitizers, and explicit limitations.
+
+### Key engineering details
+1. **Why run ASan, UBSan, and TSan on Linux CI when developing on Windows?**
+   MinGW GCC on Windows has incomplete sanitizer runtimes (especially TSan and LeakSanitizer). Running Clang on `ubuntu-latest` gives full, battle-tested memory, undefined-behavior, leak, and thread-race detection on every commit.
+2. **Why `VITE_BASE_PATH: /${{ github.event.repository.name }}/`?**
+   GitHub Pages serves project sites at `https://<user>.github.io/<repo>/`, not `/`. Passing the repo name as Vite's base path prevents 404s on JS, CSS, worker, and sample PCAP URLs.
+
+### Likely interview questions
+- **Q: What's the difference between ASan, UBSan, and TSan?**
+  - *A:* **ASan** catches memory errors (buffer overflows, use-after-free, leaks). **UBSan** catches undefined behavior (signed overflow, misaligned access, shift errors). **TSan** detects data races between threads.
+- **Q: Why pair coverage-guided fuzzing (`libFuzzer`) with unit tests?**
+  - *A:* Random fuzzing rarely passes multi-byte header checks (like valid magic numbers or TLS prefixes). `libFuzzer` instruments branches and mutates inputs that reach deeper code paths, exposing parser bugs much faster than pure random bytes.
