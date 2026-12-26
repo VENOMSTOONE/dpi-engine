@@ -1,0 +1,39 @@
+# Build outputs
+build/
+build-*/
+cmake-build-*/
+out/
+
+# WASM build artifacts (copied to web/public/ during build)
+wasm/build/
+web/public/dpi_engine.js
+web/public/dpi_engine.wasm
+
+# Node / Vite
+web/node_modules/
+web/dist/
+web/.vite/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Local benchmark / temp outputs
+*.tmp
+tmp/
+out.pcap
+out.json
+filtered.pcap
+report.json
+
+# Large generated benchmark PCAPs (do not commit)
+samples/bench_*.pcap
