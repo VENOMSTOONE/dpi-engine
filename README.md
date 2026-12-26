@@ -6,7 +6,7 @@ Offline deep packet inspection (DPI) engine written in dependency-free C++17 (CM
 >
 > **Privacy (browser demo):** Uploaded PCAP files never leave your browser. All parsing runs locally inside a WebAssembly Web Worker.
 
-Live demo (after enabling GitHub Pages): `https://OWNER.github.io/dpi-engine/` *(replace `OWNER` with your GitHub username)*.
+Live demo (after enabling GitHub Pages): `https://VENOMSTOONE.github.io/dpi-engine/`.
 
 ---
 

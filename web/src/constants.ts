@@ -1,6 +1,6 @@
 export const MAX_PCAP_BYTES = 20 * 1024 * 1024;
 
-export const GITHUB_URL = 'https://github.com/OWNER/dpi-engine';
+export const GITHUB_URL = 'https://github.com/VENOMSTOONE/dpi-engine';
 
 export const DEFAULT_RULES_JSON = JSON.stringify(
   {
